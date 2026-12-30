@@ -252,7 +252,7 @@ private fun RestoreList(a: MainActivity, r: Restorer.State.Ready) {
     }) { pad ->
         LazyColumn(contentPadding = pad) {
             item { Text("Copia de ${m.device}, ${DateUtils.formatDateTime(a, m.createdAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR)}", Modifier.padding(16.dp)) }
-            item { Toggle("Escritorio completo", "${m.layout.pages} páginas, ${m.layout.items.size} elementos. Sustituye al actual; se puede deshacer.", desktop) { desktop = it } }
+            item { Toggle("Escritorio completo", "${m.layout.pages} ${if (m.layout.pages == 1) "página" else "páginas"}, ${m.layout.items.size} elementos. Sustituye al actual; se puede deshacer.", desktop) { desktop = it } }
             if (m.wallpaper) item { Toggle("Fondo de pantalla", "El elegido desde DSK", wall) { wall = it } }
             item { Toggle("Preferir Google Play", "Instala desde Play lo que vino de Play. Útil si el móvil nuevo es de otro tipo.", play) { play = it } }
             section("Apps", m.apps, { it.pkg }, apps, { apps = it }) {
@@ -299,7 +299,7 @@ fun PendingScreen(a: MainActivity) {
                 val (sub, button) = when (t) {
                     is AppTarget -> "Instálala desde Google Play" to "Abrir Play"
                     is PwaTarget -> "Abre la web y elige «Instalar app» en el menú del navegador" to "Abrir web"
-                    else -> "Vuelve a crearlo desde su app; después quita del escritorio el atenuado" to "Abrir app"
+                    else -> "Vuelve a crearlo desde su app. Si el atenuado sigue en el escritorio, quítalo" to "Abrir app"
                 }
                 Row(Modifier.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Texts(t.label, sub, t)

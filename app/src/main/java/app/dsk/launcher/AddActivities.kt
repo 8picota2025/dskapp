@@ -45,10 +45,14 @@ class PinActivity : ComponentActivity() {
                     confirmButton = {
                         TextButton({
                             dsk.shortcuts.saveIcon(info)
-                            if (req.accept()) {
-                                dsk.store.update { LayoutOps.add(it, target) }
-                                dsk.apps.refresh()
+                            // Se coloca antes de aceptar para que repin() no lo suelte. Si ya estaba
+                            // (restaurado y atenuado), se reactiva en su sitio en vez de duplicarse.
+                            val id = LayoutOps.newId()
+                            dsk.store.update { l ->
+                                if (l.items.any { it.target.key() == target.key() }) l else LayoutOps.add(l, target, id = id)
                             }
+                            if (!req.accept()) dsk.store.update { LayoutOps.remove(it, id) }
+                            dsk.apps.refresh()
                             finish()
                         }) { Text("Añadir") }
                     },

@@ -45,7 +45,7 @@ class Installer(private val app: App) {
         val done = CompletableDeferred<String?>()
         waiting[id] = done
         try {
-            val i = Intent(app, InstallReceiver::class.java)
+            val i = Intent(app, InstallReceiver::class.java).putExtra(SESSION, id)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             pi.openSession(id).use { it.commit(PendingIntent.getBroadcast(app, id, i, flags).intentSender) }
             return done.await()
@@ -63,7 +63,7 @@ class Installer(private val app: App) {
     private fun show(i: Intent) = try { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { }
 
     fun onResult(i: Intent) {
-        val id = i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        val id = i.getIntExtra(SESSION, -1)
         when (val status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 IntentCompat.getParcelableExtra(i, Intent.EXTRA_INTENT, Intent::class.java)?.let { confirm = id to it; show(it) }
@@ -79,6 +79,8 @@ class Installer(private val app: App) {
             )
         }
     }
+
+    private companion object { const val SESSION = "app.dsk.launcher.SESSION" }
 }
 
 class InstallReceiver : BroadcastReceiver() {
