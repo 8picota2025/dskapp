@@ -1,1 +1,6 @@
-<resources><string name="app_name">DSK</string></resources>
+<resources>
+    <string name="app_name">DSK</string>
+    <string name="reader_name">DSK: leer mi escritorio</string>
+    <string name="reader_summary">Copia iconos, carpetas y widgets de tu pantalla de inicio</string>
+    <string name="reader_description">Recorre una vez las pantallas de tu launcher actual y anota qué iconos, carpetas y widgets hay y dónde están. Se desactiva solo al terminar. DSK no tiene permiso de Internet: nada sale del móvil.</string>
+</resources>

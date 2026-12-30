@@ -44,6 +44,7 @@ fun SettingsScreen(a: MainActivity) {
     val layout by dsk.store.layout.collectAsStateWithLifecycle()
     val pending by dsk.restorer.pending.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val idle = remember(layout) { layout.items.count { i -> (i.target as? WidgetTarget)?.let { dsk.widgets.info(it.widgetId) == null && dsk.widgets.provider(it) != null } == true } }
     var canUndo by remember { mutableStateOf(dsk.store.canUndo) }
     val wallpaper = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -55,18 +56,21 @@ fun SettingsScreen(a: MainActivity) {
     }
     Page("DSK", { a.screen = Screen.HOME }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
+            Header("Tu escritorio de siempre")
+            Entry("Traer el escritorio de mi launcher", "Iconos, páginas, carpetas, widgets y fondo que ya tienes") { dsk.importer.reset(); a.screen = Screen.IMPORT }
+            if (idle > 0) Entry("Activar los widgets ($idle)", "Android pide permiso: marca «Permitir siempre»") { a.screen = Screen.HOME; a.activateWidgets() }
             Header("Copia de seguridad")
             Entry("Guardar copia en Drive", "Apps con sus APK, PWA, accesos directos y escritorio") { a.screen = Screen.BACKUP }
             Entry("Restaurar una copia", "Elige qué recuperar de una lista") { a.screen = Screen.RESTORE }
             if (pending.isNotEmpty()) Entry("Terminar la restauración", "Lo que necesita que lo confirmes tú") { a.screen = Screen.PENDING }
-            if (canUndo) Entry("Deshacer el último escritorio restaurado", "Vuelve al que tenías antes") { dsk.store.undoReplace(); canUndo = false }
+            if (canUndo) Entry("Deshacer el último cambio de escritorio", "Vuelve al que tenías antes") { dsk.store.undoReplace(); canUndo = false }
             Header("Escritorio")
             Stepper("Columnas", layout.columns, 3..7) { n -> dsk.store.update { LayoutOps.resizeGrid(it, n, it.rows) } }
             Stepper("Filas", layout.rows, 4..9) { n -> dsk.store.update { LayoutOps.resizeGrid(it, it.columns, n) } }
             ListItem(headlineContent = { Text("Mostrar nombres") }, trailingContent = {
                 Switch(layout.showLabels, { v -> dsk.store.update { it.copy(showLabels = v) } })
             })
-            Entry("Elegir fondo de pantalla", "Solo se copia el fondo elegido desde aquí") {
+            Entry("Elegir fondo de pantalla", "El que elijas aquí también entra en la copia") {
                 wallpaper.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
             Entry("Pantalla de inicio predeterminada", if (a.isDefault) "DSK está activo" else "DSK no está activo") { a.askDefault() }
@@ -74,10 +78,10 @@ fun SettingsScreen(a: MainActivity) {
     }
 }
 
-@Composable private fun Header(t: String) =
+@Composable internal fun Header(t: String) =
     Text(t, Modifier.padding(16.dp, 20.dp, 16.dp, 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
 
-@Composable private fun Entry(title: String, sub: String, onClick: () -> Unit) =
+@Composable internal fun Entry(title: String, sub: String, onClick: () -> Unit) =
     ListItem(headlineContent = { Text(title) }, supportingContent = { Text(sub) }, modifier = Modifier.clickable(onClick = onClick))
 
 @Composable private fun Stepper(title: String, v: Int, range: IntRange, set: (Int) -> Unit) = ListItem(
@@ -253,7 +257,7 @@ private fun RestoreList(a: MainActivity, r: Restorer.State.Ready) {
         LazyColumn(contentPadding = pad) {
             item { Text("Copia de ${m.device}, ${DateUtils.formatDateTime(a, m.createdAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR)}", Modifier.padding(16.dp)) }
             item { Toggle("Escritorio completo", "${m.layout.pages} ${if (m.layout.pages == 1) "página" else "páginas"}, ${m.layout.items.size} elementos. Sustituye al actual; se puede deshacer.", desktop) { desktop = it } }
-            if (m.wallpaper) item { Toggle("Fondo de pantalla", "El elegido desde DSK", wall) { wall = it } }
+            if (m.wallpaper) item { Toggle("Fondo de pantalla", "El que tenías puesto", wall) { wall = it } }
             item { Toggle("Preferir Google Play", "Instala desde Play lo que vino de Play. Útil si el móvil nuevo es de otro tipo.", play) { play = it } }
             section("Apps", m.apps, { it.pkg }, apps, { apps = it }) {
                 val how = if (it.pkg in have) "Ya instalada" else if (it.pkg in r.source && !(play && it.fromPlay)) "APK ${it.versionName} · ${fileSize(it.size)}" else "Desde Google Play"
@@ -265,7 +269,7 @@ private fun RestoreList(a: MainActivity, r: Restorer.State.Ready) {
             section("Accesos directos", shortcuts, { it.key() }, links, { links = it }) {
                 val sub = when (it) {
                     is WebTarget -> it.url
-                    is ShortcutTarget -> "Creado por " + (m.apps.find { x -> x.pkg == it.pkg }?.label ?: it.pkg)
+                    is ShortcutTarget -> if (it.pkg.isEmpty()) "Traído de tu launcher anterior" else "Creado por " + (m.apps.find { x -> x.pkg == it.pkg }?.label ?: it.pkg)
                     else -> ""
                 }
                 BackupIcon(r, it.key(), it.label); Texts(it.label, sub, null)
@@ -308,7 +312,7 @@ fun PendingScreen(a: MainActivity) {
                             when (t) {
                                 is AppTarget -> dsk.apps.openStore(a, t.pkg)
                                 is PwaTarget -> dsk.apps.openUrl(a, t.startUrl)
-                                is ShortcutTarget -> if (!dsk.apps.launchPackage(a, t.pkg)) dsk.apps.openStore(a, t.pkg)
+                                is ShortcutTarget -> if (t.pkg.isEmpty()) a.screen = Screen.HOME else if (!dsk.apps.launchPackage(a, t.pkg)) dsk.apps.openStore(a, t.pkg)
                                 else -> Unit
                             }
                         }) { Text(button) }

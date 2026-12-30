@@ -18,7 +18,7 @@ data class AppTarget(val pkg: String, val cls: String, override val label: Strin
 @Serializable @SerialName("pwa")
 data class PwaTarget(val startUrl: String, val pkg: String, override val label: String) : Link
 
-/** Acceso directo creado por otra app. [url] es un enlace alternativo que pone el usuario. */
+/** Acceso directo creado por otra app. Sin [pkg] si viene del otro launcher y aún no se sabe de quién es. [url] es un enlace alternativo que pone el usuario. */
 @Serializable @SerialName("shortcut")
 data class ShortcutTarget(val pkg: String, val id: String, override val label: String, val url: String? = null) : Link
 
@@ -101,6 +101,9 @@ data class BackupManifest(
 ) {
     companion object { const val FORMAT = 1 }
 }
+
+/** Acceso directo leído de otro launcher, del que solo se conoce el nombre. */
+fun importedShortcut(label: String) = ShortcutTarget("", "import:$label", label)
 
 /** Accesos directos y enlaces web del escritorio, sin repetir. */
 fun Layout.shortcuts(): List<Link> =

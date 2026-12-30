@@ -23,7 +23,7 @@ import app.dsk.launcher.core.*
 import app.dsk.launcher.ui.*
 import kotlin.math.ceil
 
-enum class Screen { HOME, DRAWER, SETTINGS, BACKUP, RESTORE, PENDING, WIDGETS }
+enum class Screen { HOME, DRAWER, SETTINGS, BACKUP, RESTORE, PENDING, WIDGETS, START, IMPORT }
 
 class MainActivity : ComponentActivity() {
     var screen by mutableStateOf(Screen.HOME)
@@ -34,17 +34,20 @@ class MainActivity : ComponentActivity() {
         private set
     var currentPage = 0
 
+    /** Widgets importados o restaurados que se están activando uno tras otro. */
+    private var widgetQueue = emptyList<String>()
+
     private class PendingWidget(val id: Int, val provider: AppWidgetProviderInfo, val itemId: String?)
     private var pendingWidget: PendingWidget? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (!dsk.prefs.seeded) { seed(); dsk.prefs.seeded = true }
+        if (!dsk.prefs.seeded) { seed(); dsk.prefs.seeded = true; screen = Screen.START }
         setContent {
             DskTheme {
                 BackHandler { screen = when (screen) {
-                    Screen.BACKUP, Screen.RESTORE, Screen.PENDING -> Screen.SETTINGS
+                    Screen.BACKUP, Screen.RESTORE, Screen.PENDING, Screen.IMPORT -> Screen.SETTINGS
                     else -> Screen.HOME
                 } }
                 HomeScreen(this)
@@ -56,6 +59,8 @@ class MainActivity : ComponentActivity() {
                     Screen.RESTORE -> RestoreScreen(this)
                     Screen.PENDING -> PendingScreen(this)
                     Screen.WIDGETS -> WidgetsScreen(this)
+                    Screen.START -> StartScreen(this)
+                    Screen.IMPORT -> ImportScreen(this)
                 }
             }
         }
@@ -71,7 +76,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val now = packageManager.resolveActivity(home, 0)?.activityInfo?.packageName == packageName
+        val current = packageManager.resolveActivity(home, 0)?.activityInfo?.packageName
+        val now = current == packageName
+        // «android» es el selector del sistema: no hay ninguno fijado.
+        if (!now && current != null && current != "android") dsk.prefs.lastLauncher = current
         if (now != isDefault) { isDefault = now; dsk.apps.refresh() }
     }
 
@@ -126,6 +134,21 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Activa seguidos todos los widgets sin activar. Android pide permiso para el primero. */
+    fun activateWidgets(first: String? = null) {
+        widgetQueue = dsk.store.layout.value.items.filter { i -> (i.target as? WidgetTarget)?.let { dsk.widgets.info(it.widgetId) == null } == true }.map { it.id }.sortedBy { it != first }
+        nextWidget()
+    }
+
+    private fun nextWidget() {
+        while (widgetQueue.isNotEmpty()) {
+            val id = widgetQueue.first(); widgetQueue = widgetQueue.drop(1)
+            val t = dsk.store.layout.value.items.find { it.id == id }?.target as? WidgetTarget ?: continue
+            addWidget(dsk.widgets.provider(t) ?: continue, id)
+            return
+        }
+    }
+
     private fun configureWidget() {
         val w = pendingWidget ?: return
         val optional = Build.VERSION.SDK_INT >= 31 &&
@@ -150,6 +173,7 @@ class MainActivity : ComponentActivity() {
             dsk.store.update { LayoutOps.add(it, t, cols, rows, currentPage) }
         }
         screen = Screen.HOME
+        nextWidget()
     }
 
     @Deprecated("La API de widgets sigue usando códigos de petición")
@@ -159,6 +183,8 @@ class MainActivity : ComponentActivity() {
         if (resultCode != RESULT_OK) {
             pendingWidget?.let { dsk.widgets.host.deleteAppWidgetId(it.id) }
             pendingWidget = null
+            // Sin permiso no se insiste con los demás; si solo se canceló la configuración, se sigue.
+            if (requestCode == REQ_BIND) widgetQueue = emptyList() else nextWidget()
         } else if (requestCode == REQ_BIND) configureWidget() else placeWidget()
     }
 

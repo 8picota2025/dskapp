@@ -33,6 +33,10 @@ class Shortcuts(private val app: App) {
         query(pkg, ShortcutQuery.FLAG_MATCH_DYNAMIC or ShortcutQuery.FLAG_MATCH_MANIFEST)
             .filter { it.isEnabled }.sortedBy { it.rank }.take(6)
 
+    /** Todos los que publican las apps, para reconocer por su nombre los importados. */
+    fun allOffered(): List<ShortcutTarget> =
+        query(null, ShortcutQuery.FLAG_MATCH_DYNAMIC or ShortcutQuery.FLAG_MATCH_MANIFEST).filter { it.isEnabled }.map(::target)
+
     fun target(s: ShortcutInfo) =
         ShortcutTarget(s.`package`, s.id, (s.shortLabel ?: s.longLabel ?: s.id).toString())
 
@@ -45,7 +49,7 @@ class Shortcuts(private val app: App) {
     /** Iguala lo fijado en el sistema con el escritorio. Tras restaurar recupera los que la app vuelve a publicar. */
     @Synchronized fun repin() {
         if (!allowed) return
-        val wanted = app.store.layout.value.items.map { it.target }.filterIsInstance<ShortcutTarget>().groupBy { it.pkg }
+        val wanted = app.store.layout.value.items.map { it.target }.filterIsInstance<ShortcutTarget>().filter { it.pkg.isNotEmpty() }.groupBy { it.pkg }
         val current = query(null, ShortcutQuery.FLAG_MATCH_PINNED).groupBy { it.`package` }
         (wanted.keys + current.keys).forEach { pkg ->
             val ids = wanted[pkg].orEmpty().map { it.id }.distinct()

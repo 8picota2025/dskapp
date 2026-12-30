@@ -100,7 +100,7 @@ fun HomeScreen(a: MainActivity) {
             t is FolderTarget -> folder = i.id
             t is WidgetTarget -> if (dsk.widgets.info(t.widgetId) == null) {
                 val p = dsk.widgets.provider(t)
-                if (p != null) a.addWidget(p, i.id) else missing = i
+                if (p != null) a.activateWidgets(i.id) else missing = i
             }
             !dsk.apps.launch(a, t) -> missing = i
         }
@@ -178,8 +178,9 @@ fun HomeScreen(a: MainActivity) {
     ) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 6.dp)) {
             if (!a.isDefault) {
-                Card(onClick = a::askDefault, Modifier.fillMaxWidth().padding(8.dp)) {
-                    Text("Toca aquí para usar DSK como pantalla de inicio", Modifier.padding(16.dp))
+                Card(Modifier.fillMaxWidth().padding(8.dp)) {
+                    TextButton({ dsk.importer.reset(); a.screen = Screen.IMPORT }) { Text("Traer mi escritorio actual") }
+                    TextButton(a::askDefault) { Text("Usar DSK como pantalla de inicio") }
                 }
             }
             HorizontalPager(
@@ -203,7 +204,10 @@ fun HomeScreen(a: MainActivity) {
                     Box(Modifier.padding(4.dp).size(7.dp).clip(CircleShape).background(Color.White.copy(alpha = if (n == pager.currentPage) 1f else 0.4f)))
                 }
             }
-            TextButton({ a.screen = Screen.DRAWER }, Modifier.align(Alignment.CenterHorizontally)) { Text("Todas las apps", color = Color.White) }
+            Row(Modifier.align(Alignment.CenterHorizontally)) {
+                TextButton({ a.screen = Screen.DRAWER }) { Text("Todas las apps", color = Color.White) }
+                TextButton({ a.screen = Screen.SETTINGS }) { Text("Copia y ajustes", color = Color.White) }
+            }
             BoxWithConstraints(Modifier.fillMaxWidth().height(76.dp).onGloballyPositioned { dock = it.boundsInRoot() }) {
                 val cw = maxWidth / layout.dockSlots
                 layout.items.filter { it.container == Container.DOCK }.forEach { i ->
@@ -378,17 +382,36 @@ private fun WidgetDialog(id: String, onDismiss: () -> Unit) {
 }
 
 /** El destino no está en este móvil: se explica qué hacer según el tipo. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MissingDialog(a: MainActivity, i: Item, onDismiss: () -> Unit) {
     val t = i.target
     var askUrl by remember { mutableStateOf(false) }
+    var pickApp by remember { mutableStateOf(false) }
+    if (pickApp) {
+        val apps by dsk.apps.list.collectAsStateWithLifecycle()
+        AlertDialog(
+            onDismissRequest = onDismiss, title = { Text(t.label) }, confirmButton = { TextButton(onDismiss) { Text("Cancelar") } },
+            text = {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(apps.size) { n ->
+                        val app = apps[n]
+                        Row(Modifier.fillMaxWidth().combinedClickable { onDismiss(); dsk.store.update { l -> LayoutOps.retarget(l, i.id) { app } } }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TargetIcon(app, 36.dp); Text(app.label, Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+        )
+        return
+    }
     if (askUrl && t is ShortcutTarget) {
         TextDialog("Abrir como enlace web", "Dirección", "https://", onDismiss) { u ->
             dsk.store.update { l -> LayoutOps.retarget(l, i.id) { t.copy(url = u) } }
         }
         return
     }
-    val pkg = when (t) { is AppTarget -> t.pkg; is ShortcutTarget -> t.pkg; is WidgetTarget -> t.pkg; else -> null }
+    val pkg = when (t) { is AppTarget -> t.pkg; is ShortcutTarget -> t.pkg.ifEmpty { null }; is WidgetTarget -> t.pkg; else -> null }
     val have by dsk.apps.installed.collectAsStateWithLifecycle()
     val installed = pkg != null && pkg in have
     AlertDialog(
@@ -398,18 +421,20 @@ private fun MissingDialog(a: MainActivity, i: Item, onDismiss: () -> Unit) {
             Text(
                 when {
                     pkg != null && !installed -> "La app no está instalada en este móvil."
+                    t is ShortcutTarget && pkg == null -> "Android no dice qué abría este acceso directo de tu launcher anterior. Elige la app a la que pertenece o pon la dirección web que debe abrir."
                     t is ShortcutTarget -> "Android no permite copiar este acceso directo. Vuelve a crearlo desde su app o pon la dirección web que debe abrir."
                     else -> "No se pudo abrir."
                 },
             )
         },
-        dismissButton = { if (t is ShortcutTarget && installed) TextButton({ askUrl = true }) { Text("Poner enlace") } },
+        dismissButton = { if (t is ShortcutTarget && (installed || pkg == null)) TextButton({ askUrl = true }) { Text("Poner enlace") } },
         confirmButton = {
             if (pkg != null) TextButton({
                 onDismiss()
                 if (!installed) dsk.apps.openStore(a, pkg)
                 else if (!dsk.apps.launchPackage(a, pkg)) Toast.makeText(a, "No se puede abrir esta app", Toast.LENGTH_SHORT).show()
             }) { Text(if (installed) "Abrir la app" else "Buscar en Google Play") }
+            else if (t is ShortcutTarget) TextButton({ pickApp = true }) { Text("Elegir app") }
             else TextButton(onDismiss) { Text("Cerrar") }
         },
     )

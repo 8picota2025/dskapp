@@ -27,7 +27,9 @@ object LayoutOps {
     fun add(l: Layout, target: Link, w: Int = 1, h: Int = 1, fromPage: Int = 0, id: String = newId()): Layout =
         place(l, Item(id, target, w = w.coerceIn(1, l.columns), h = h.coerceIn(1, l.rows)), fromPage)
 
-    private fun place(l: Layout, item: Item, fromPage: Int): Layout {
+    fun isBusy(l: Layout, i: Item) = overlapping(l, i.container, i.page, i.x, i.y, i.w, i.h, i.id).isNotEmpty()
+
+    internal fun place(l: Layout, item: Item, fromPage: Int): Layout {
         var page = fromPage.coerceAtLeast(0)
         while (true) {
             for (y in 0..l.rows - item.h) for (x in 0..l.columns - item.w) {

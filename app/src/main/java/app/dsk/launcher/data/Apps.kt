@@ -69,6 +69,7 @@ class Apps(private val app: App) {
             }
             .distinctBy { it.key() }
             .sortedWith(compareBy(collator) { it.label })
+        app.importer.identifyShortcuts()
         app.shortcuts.repin()
         app.icons.clear()
         _version.update { it + 1 }

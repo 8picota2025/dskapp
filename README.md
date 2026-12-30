@@ -7,10 +7,13 @@ Android 8 o posterior. No tiene permiso de Internet: la copia solo sale por el s
 ## Uso
 
 **Móvil actual**
-1. Instala `DSK.apk` y ponlo como pantalla de inicio.
-2. Monta el escritorio. El de tu launcher anterior no se puede importar: Android no lo permite.
-3. Ajustes → *Guardar copia en Drive* → elige Google Drive en el selector.
-4. Opcional: activa la *Copia diaria automática* (lista y escritorio, sin APK).
+1. Instala `DSK.apk`, ábrela y toca *Traer mi escritorio*. Hazlo **antes** de ponerla como pantalla de inicio.
+2. Activa el permiso de accesibilidad que pide. DSK recorre las pantallas de tu launcher y anota iconos, páginas, dock, carpetas y widgets; al terminar, el permiso se quita solo.
+   Si Android dice «Ajuste restringido»: información de la app DSK → ⋮ → *Permitir ajustes restringidos*.
+3. Da el acceso a archivos si quieres copiar también el fondo, y toca *Usarlo y guardar copia en Drive*.
+4. Opcional: ponla como pantalla de inicio, toca un widget y marca *Permitir siempre* para activarlos todos y *Copia diaria automática* (lista y escritorio, sin APK).
+
+No hace falta usar DSK a diario: puedes seguir con tu launcher y repetir los pasos 1 a 3 cuando cambies el escritorio.
 
 **Móvil nuevo**
 1. Descarga `DSK.apk` (guárdala también en Drive), instálala y ponla como pantalla de inicio.
@@ -27,8 +30,10 @@ Android 8 o posterior. No tiene permiso de Internet: la copia solo sale por el s
 | PWA | Se abre su web y eliges «Instalar app»; su icono ya está en su sitio y mientras tanto abre la web |
 | Enlaces web | Automático |
 | Accesos directos de apps | Automático si la app los vuelve a publicar; si no, quedan atenuados hasta recrearlos |
-| Widgets | Conservan sitio y tamaño; toca cada uno para activarlo |
-| Fondo de pantalla | Solo el elegido desde DSK |
+| Widgets | Conservan sitio y tamaño. al tocar uno se activan todos seguidos; su configuración interna no se copia |
+| Fondo de pantalla | Automático. Los fondos animados no se pueden copiar |
+
+**Al traer el escritorio de otro launcher** se lee lo que se ve en pantalla. Android no dice qué abre un acceso directo (un chat, una web): DSK lo reconoce si su app lo publica; si no, conserva nombre, sitio e icono, y al tocarlo eliges la app o la dirección. Los nombres de app cambiados a mano también quedan así.
 
 **No se copia:** sesiones, contraseñas ni datos internos de las apps (Android lo impide), apps de sistema ni perfil de trabajo.
 
@@ -44,6 +49,6 @@ Android 8 o posterior. No tiene permiso de Internet: la copia solo sale por el s
 
 ## Código
 
-- `core/`: modelo, reglas del escritorio y formato del ZIP. Sin Android; con pruebas.
-- `data/`: apps, accesos directos, widgets, copia (WorkManager) y restauración (PackageInstaller).
+- `core/`: modelo, reglas del escritorio, deducción de la cuadrícula importada y formato del ZIP. Sin Android; con pruebas.
+- `data/`: lectura del otro launcher (`DesktopReader`, accesibilidad), apps, accesos directos, widgets, copia (WorkManager) y restauración (PackageInstaller).
 - `ui/`: Compose.

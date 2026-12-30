@@ -45,6 +45,7 @@ class AppTest {
     private lateinit var zip: File
 
     @Before fun setUp() {
+        org.robolectric.shadows.ShadowEnvironment.addExternalDir("sd")
         WorkManagerTestInitHelper.initializeTestWorkManager(dsk)
         install("com.uno", "Uno"); install("com.dos", "Dos", split = true)
         install("org.chromium.webapk.x", "Mi PWA", pwaUrl = "https://example.com/app")
@@ -62,6 +63,8 @@ class AppTest {
             LayoutOps.drop(n, "uno", Container.HOME, 0, 3, 5)
         }
     }
+
+    @Before fun home() = ui.runOnUiThread { assertEquals(Screen.START, ui.activity.screen); ui.activity.screen = Screen.HOME }
 
     private fun await(ok: () -> Boolean) {
         val end = System.currentTimeMillis() + 15_000
@@ -164,9 +167,38 @@ class AppTest {
         assertFalse(dsk.restorer.isDone(dsk.restorer.pending.value.single()))
     }
 
+    @Test fun `lo leido de otro launcher acaba en la copia`() {
+        val uno = dsk.importer.resolve("Uno, 3 notificaciones") { null }
+        val pwa = dsk.importer.resolve("Mi PWA") { null }
+        val icon = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFCC2200.toInt()) }
+        val chat = dsk.importer.resolve("Chat Luis") { icon }
+        assertEquals("com.uno", (uno as AppTarget).pkg)
+        assertEquals("https://example.com/app", (pwa as PwaTarget).startUrl)
+        fun box(x: Int, y: Int) = Box(x * 200, 100 + y * 250, x * 200 + 200, 350 + y * 250)
+        val src = Importer.Source(ComponentName("otro", "otro.Home"), "Otro")
+        val pages = listOf(
+            listOf(Seen(uno, box(0, 0), false), Seen(chat, box(3, 1), false), Seen(FolderTarget("Cosas"), box(1, 0), false, listOf(pwa))),
+            listOf(Seen(WidgetTarget("com.uno", "W", "Reloj"), Box(0, 100, 800, 600), false)),
+        )
+        dsk.importer.finish(src, pages, Box(0, 100, 800, 1600), listOf("Widget no reconocido: X"))
+        ui.runOnUiThread { ui.activity.screen = Screen.IMPORT }
+        ui.onNodeWithText("Escritorio leído").assertIsDisplayed(); shot("6-importado")
+        dsk.importer.apply(dsk.importer.state.value as Importer.State.Ready)
+        assertTrue(dsk.store.canUndo)
+        val m = backup()
+        assertEquals(4 to 2, m.layout.columns to m.layout.pages)
+        val i = m.layout.items.first { it.target.label == "Chat Luis" }
+        assertEquals(listOf(0, 3, 1), listOf(i.page, i.x, i.y))
+        assertEquals(1, m.layout.items.count { it.container == Container.FOLDER })
+        assertTrue(BackupFile.preview(zip.inputStream()).icons.containsKey(chat.key()))
+    }
+
     @Test fun `pantallas`() {
         repeat(8) { ui.waitForIdle(); Thread.sleep(150) } // los iconos se cargan en segundo plano
         shot("1-escritorio")
+        ui.runOnUiThread { ui.activity.screen = Screen.START }; shot("0-inicio")
+        dsk.importer.start(Importer.Source(ComponentName("otro", "otro.Home"), "Launcher del móvil"))
+        ui.runOnUiThread { ui.activity.screen = Screen.IMPORT }; shot("5-permiso")
         ui.runOnUiThread { ui.activity.screen = Screen.SETTINGS }; shot("2-ajustes")
         ui.runOnUiThread { ui.activity.screen = Screen.BACKUP }
         ui.waitUntil(10_000) { ui.onAllNodesWithText("Uno").fetchSemanticsNodes().isNotEmpty() }

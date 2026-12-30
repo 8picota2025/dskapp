@@ -16,6 +16,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("seeded", false)
         set(v) = sp.edit { putBoolean("seeded", v) }
 
+    /** Launcher que había antes de poner DSK. */
+    var lastLauncher: String?
+        get() = sp.getString("lastLauncher", null)
+        set(v) = sp.edit { putString("lastLauncher", v) }
+
     private val _autoUri = MutableStateFlow(sp.getString("autoUri", null)?.toUri())
     /** Archivo de Drive que la copia diaria sobrescribe. */
     val autoUri: StateFlow<Uri?> = _autoUri

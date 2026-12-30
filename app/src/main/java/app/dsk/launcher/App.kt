@@ -3,6 +3,7 @@ package app.dsk.launcher
 import android.app.Application
 import app.dsk.launcher.data.Apps
 import app.dsk.launcher.data.Icons
+import app.dsk.launcher.data.Importer
 import app.dsk.launcher.data.LayoutStore
 import app.dsk.launcher.data.Prefs
 import app.dsk.launcher.data.Restorer
@@ -21,6 +22,7 @@ class App : Application() {
     lateinit var apps: Apps private set
     lateinit var widgets: Widgets private set
     lateinit var restorer: Restorer private set
+    lateinit var importer: Importer private set
 
     override fun onCreate() {
         super.onCreate()
@@ -30,6 +32,8 @@ class App : Application() {
         store = LayoutStore(this)
         shortcuts = Shortcuts(this)
         widgets = Widgets(this)
+        importer = Importer(this)
+        // Empieza a cargar en segundo plano: todo lo que usa tiene que existir ya.
         apps = Apps(this)
         restorer = Restorer(this)
     }

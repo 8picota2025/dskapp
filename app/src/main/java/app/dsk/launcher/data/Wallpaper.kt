@@ -7,9 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-/**
- * Android no deja leer el fondo actual, así que solo se copia el que se elige desde DSK.
- */
+/** Fondo que entra en la copia: el elegido desde DSK o el que había puesto, leído por [Importer.copyWallpaper]. */
 object Wallpaper {
     val file: File get() = File(dsk.filesDir, "wallpaper")
 
