@@ -68,7 +68,7 @@ fun FolderIcon(children: List<Item>, size: Dp) {
 
 @Composable
 fun HomeLabel(text: String) = Text(
-    text, Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, maxLines = 1,
+    text, Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
     overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
     style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f)),
 )

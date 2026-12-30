@@ -205,7 +205,7 @@ fun RestoreScreen(a: MainActivity) {
                     is Restorer.State.Running -> {
                         Text(s.text)
                         LinearProgressIndicator({ if (s.total == 0) 0f else s.done / s.total.toFloat() }, Modifier.fillMaxWidth())
-                        if (s.confirming) Row {
+                        if (s.confirming) Column {
                             TextButton({ dsk.restorer.installer.showAgain() }) { Text("Mostrar la confirmación") }
                             TextButton({ dsk.restorer.installer.skip() }) { Text("Omitir esta app") }
                         }

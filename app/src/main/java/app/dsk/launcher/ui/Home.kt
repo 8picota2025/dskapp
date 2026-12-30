@@ -260,7 +260,8 @@ private fun ItemView(i: Item, l: Layout, w: Dp, h: Dp, label: Boolean, onOpen: (
         },
         Arrangement.Center, Alignment.CenterHorizontally,
     ) {
-        val size = minOf(ICON, w * 0.8f, h * 0.7f)
+        // El nombre ocupa unos 22 dp: se reservan para no cortarlo en celdas bajas.
+        val size = minOf(ICON, w * 0.8f, if (label) h - 24.dp else h * 0.8f).coerceAtLeast(16.dp)
         if (t is FolderTarget) FolderIcon(LayoutOps.children(l, i.id), size) else TargetIcon(t, size)
         if (label) HomeLabel(t.label)
     }
